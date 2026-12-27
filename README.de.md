@@ -21,9 +21,9 @@ Browser - kein Backend, kein Tracking, nichts verlässt die Seite.
 
 ## Was die Seite kann
 
-- **21 kuratierte Themen**, 2403 Wörter: griechische/ägyptische/nordische Götter,
+- **23 kuratierte Themen**, 2583 Wörter: griechische/ägyptische/nordische Götter,
   Rennpferde, Berge, Wahrzeichen, historische Schiffe,
-  Tiere, Blumen, Edelsteine, Pilze, Flugsicherung, Dev-Verben und mehr.
+  Tiere, Blumen, Edelsteine, Pilze, Flugsicherung, Spieletitel, Dev-Verben und mehr.
 - **Englisch und Deutsch.** Deutsch beugt den Modifikator nach dem Genus des Substantivs,
   deshalb steht dort `Stiller Falke`, `Stille Eule`, `Stilles Wiesel` und keine
   Wort-für-Wort-Übersetzung. Themen aus Eigennamen (Götter, Rennpferde, Berge)

@@ -5,6 +5,21 @@
 import { describe, expect, it } from 'vitest';
 import { ANCHOR_POSITIONS, suggestSeeded, themeBySlug } from '../src/lib/generator';
 
+describe('eigenes Wort mit Zusaetzen', () => {
+  const basis = { word: 'Sitemap Tool', count: 20, mutationChance: 0, seed: 3 };
+
+  it('ein zweiteiliges Wort bekommt trotzdem einen Zusatz', () => {
+    const names = suggestSeeded({ ...basis, wordCount: 2 }).suggestions.map((s) => s.name);
+    expect(new Set(names).size).toBe(20);
+    expect(names).not.toContain('Sitemap Tool');
+  });
+
+  it('ohne Zusatz steht das Wort genau einmal da', () => {
+    const names = suggestSeeded({ ...basis, wordCount: 1 }).suggestions.map((s) => s.name);
+    expect(names).toEqual(['Sitemap Tool']);
+  });
+});
+
 describe('eigenes Wort mit Partner-Thema', () => {
   it.each(ANCHOR_POSITIONS)('Position %s: Stellung stimmt, kein Name doppelt', (position) => {
     for (let seed = 0; seed < 10; seed += 1) {

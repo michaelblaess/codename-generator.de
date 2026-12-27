@@ -21,9 +21,9 @@ tracking, nothing leaves the page.
 
 ## What it does
 
-- **21 curated themes**, 2403 words: Greek/Egyptian/Norse gods, racehorses,
+- **23 curated themes**, 2583 words: Greek/Egyptian/Norse gods, racehorses,
   mountains, landmarks, historic ships, animals, flowers, gemstones,
-  mushrooms, air traffic control, dev verbs and more.
+  mushrooms, air traffic control, game titles, dev verbs and more.
 - **English and German.** German inflects the modifier after the noun's gender, so you get
   `Stiller Falke`, `Stille Eule`, `Stilles Wiesel` - not a word-by-word translation. Themes
   built from proper names (gods, racehorses, mountains) work in both languages.

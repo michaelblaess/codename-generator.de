@@ -150,17 +150,26 @@ export function slugify(text: string): string {
   return asciiOnly.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
+/** Kleine Woerter, die mitten im Namen klein bleiben ("Statue of Liberty"). */
+const LOWERCASE_WORDS = new Set(['a', 'and', 'by', 'de', 'del', 'in', "o'", 'of', 'the']);
+
 /**
- * Grosse Anfangsbuchstaben wie Pythons str.title(). Jeder Buchstabe, dem kein
- * Buchstabe vorausgeht, wird gross - auch jenseits von Latin-1 (Œ, Ł, Griechisch),
- * sonst weicht ein eigenes Wort wie "œuvre" von der TUI ab.
+ * Schreibt die Woerter eines Namens gross, Port von `title_case`. Ein Wort mit
+ * Grossbuchstaben bleibt, wie es ist ("CN", "II", "Chang'e"). Sonst wird jeder
+ * Wortteil gross, auch jenseits von Latin-1 (Œ, Ł), ein Apostroph beginnt keinen neuen.
  */
 export function titleCase(text: string): string {
-  return text.replace(/\p{L}+/gu, (w) => {
-    const [first, ...rest] = [...w];
-    return first.toUpperCase() + rest.join('').toLowerCase();
-  });
+  const words = text.split(' ');
+  return words
+    .map((word, index) => {
+      const inside = index > 0 && index < words.length - 1;
+      if (/\p{Lu}/u.test(word) || (inside && LOWERCASE_WORDS.has(word))) return word;
+      return word.replace(/(?<![\p{L}\p{N}'’])\p{L}/gu, (ch) => ch.toUpperCase());
+    })
+    .join(' ');
 }
+
+const CUSTOM_SEED_SLUG = 'custom-seed';
 
 const THEMES = themesData as WordList[];
 const MODIFIERS = modifiersData as Record<string, Record<string, WordList>>;
@@ -313,7 +322,10 @@ function selectPattern(
     if (declared.length > 0) return declared[recipe.patternIndex % declared.length];
   }
   const lang = effectiveLanguage(theme, language);
-  const modifiers = wordCount - recipe.themeWord.split(/\s+/).length;
+  // Das eigene Wort zaehlt immer als eines - sonst fuellt "Sitemap Tool" das
+  // Budget allein und die Liste zeigt lauter gleiche Namen.
+  const themeWords = theme.slug === CUSTOM_SEED_SLUG ? 1 : recipe.themeWord.split(/\s+/).length;
+  const modifiers = wordCount - themeWords;
   if (modifiers <= 0) return 'theme';
   if (modifiers === 1) {
     const choices = twoWordPatterns(lang);
@@ -345,6 +357,8 @@ function generateRecipes(
   const recipes: Recipe[] = [];
   const seen = new Set<string>();
   const maxAttempts = count * 40;
+  // Ein virtuelles Thema kann leer sein (zwei Woerter ergeben keine Kunstwoerter).
+  if (theme.words.length === 0) return recipes;
   for (let attempt = 0; attempt < maxAttempts && recipes.length < count; attempt += 1) {
     const themeWord = rng.choice(theme.words);
     const key = themeWord.toLowerCase();
@@ -503,6 +517,13 @@ function present(
     return { recipe, suggestion, score: soundScore(suggestion.name, lang) };
   });
   if (filterActive(filter)) items = items.filter((item) => matches(item.suggestion.name, filter, lang));
+  // Gleiche Namen nur einmal - ein eigenes Wort ohne Zusatz ergaebe lauter gleiche Zeilen.
+  const seenNames = new Set<string>();
+  items = items.filter(({ suggestion }) => {
+    if (seenNames.has(suggestion.name)) return false;
+    seenNames.add(suggestion.name);
+    return true;
+  });
   if (darstellung.sortByScore) items = [...items].sort((a, b) => b.score - a.score);
   items = items.slice(0, limit);
   return {
@@ -798,7 +819,7 @@ export function renderFavorite(favorite: Suggestion, mutationChance: number): Su
  */
 export function seededTheme(word: string, language: string, position: AnchorPosition = 'any'): WordList {
   return {
-    slug: 'custom-seed',
+    slug: CUSTOM_SEED_SLUG,
     name: word,
     description: '',
     words: [word],
