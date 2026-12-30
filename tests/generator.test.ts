@@ -190,8 +190,8 @@ describe('Sprachen', () => {
 describe('Daten', () => {
   it('enthaelt die erwarteten Themes und Woerter', () => {
     const list = themes().filter((t) => !t.slug.startsWith('random'));
-    expect(list.length).toBe(23);
-    expect(list.reduce((n, t) => n + t.words.length, 0)).toBe(2583);
+    expect(list.length).toBe(25);
+    expect(list.reduce((n, t) => n + t.words.length, 0)).toBe(3021);
   });
 
   it('deutsche Themes fuehren ein Genus pro Wort', () => {

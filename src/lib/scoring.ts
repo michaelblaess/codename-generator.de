@@ -111,6 +111,21 @@ export function soundScore(name: string, language: string): number {
   return Math.max(0, Math.min(SCORE_MAX, score));
 }
 
+/**
+ * Abgegriffene Teile in einem Namen, Port von worn_parts. "smart" trifft ein
+ * ganzes Wort, "-ify" ein Wortende, "my-" einen Wortanfang.
+ */
+export function wornParts(name: string, overused: readonly string[]): string[] {
+  const words = name.toLowerCase().split(/[\s-]+/).filter(Boolean);
+  return overused.filter((part) => {
+    const core = part.replace(/^-+|-+$/g, '').toLowerCase();
+    if (!core) return false;
+    if (part.startsWith('-')) return words.some((w) => w.endsWith(core) && w !== core);
+    if (part.endsWith('-')) return words.some((w) => w.startsWith(core) && w !== core);
+    return words.includes(core);
+  });
+}
+
 /** Was ein Name erfuellen muss, um angezeigt zu werden. Leer = alles. */
 export interface NameFilter {
   initial: string;

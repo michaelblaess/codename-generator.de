@@ -21,9 +21,9 @@ tracking, nothing leaves the page.
 
 ## What it does
 
-- **23 curated themes**, 2583 words: Greek/Egyptian/Norse gods, racehorses,
+- **25 curated themes**, 3021 words: Greek/Egyptian/Norse gods, racehorses,
   mountains, landmarks, historic ships, animals, flowers, gemstones,
-  mushrooms, air traffic control, game titles, dev verbs and more.
+  mushrooms, air traffic control, game titles, app names, dev verbs and more.
 - **English and German.** German inflects the modifier after the noun's gender, so you get
   `Stiller Falke`, `Stille Eule`, `Stilles Wiesel` - not a word-by-word translation. Themes
   built from proper names (gods, racehorses, mountains) work in both languages.
@@ -43,6 +43,10 @@ tracking, nothing leaves the page.
   letter (`Orion` + `Andromeda` = `Oromeda`), with a mix the back half comes from the second
   theme. *Acronym* takes up to three letters, every word starts with its letter (`SM` ->
   `Stork Maker`). Address: `?method=acronym&letters=sm`.
+- **App names** (themes *App Names* and *App-Namen*): APP FOR above the list picks what the
+  app is about (time, data, web, media, building). Short words take a name ending
+  (`Tockwell`, `Stempelmeier`). Worn-out parts like `smart` or `-ify` are named next to the
+  name. Address: `?theme=app-names&field=time`. The page does not check trademarks.
 - **Tone and filters** (row above the list): TONE limits the modifiers to one mood (dark,
   bright, noble, swift, calm, fierce). STARTS, MAX SYLLABLES and ALLITERATION filter the
   names, a larger pool is drawn so the list stays full. BY SOUND sorts by a score from 0 to

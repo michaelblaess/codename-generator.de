@@ -33,10 +33,19 @@ function splitGender(eintrag) {
   return [wort, GENUS.has(marker) ? marker : ''];
 }
 
+function vereinige(eigene, felder) {
+  const genus = new Map(eigene);
+  for (const [, paare] of felder) for (const [wort, g] of paare) genus.set(wort, genus.get(wort) || g);
+  return [...genus];
+}
+
 /** Liest eine Wortlisten-YAML und bringt sie in die Form, die der Generator erwartet. */
 function leseListe(pfad, sprache) {
   const daten = parse(readFileSync(pfad, 'utf8'));
-  const paare = (daten.words ?? []).map(splitGender);
+  const felder = Object.entries(daten.fields ?? {}).map(([name, eintraege]) => [name, eintraege.map(splitGender)]);
+  // Wortfelder: `words` ist die Vereinigung, jedes Wort einmal, das Genus vom
+  // ersten Eintrag, der eines nennt - wie _parse_fields in wordlist.py.
+  const paare = felder.length === 0 ? (daten.words ?? []).map(splitGender) : vereinige((daten.words ?? []).map(splitGender), felder);
   const genders = paare.map(([, g]) => g);
   return {
     slug: basename(pfad, '.yaml'),
@@ -52,6 +61,12 @@ function leseListe(pfad, sprache) {
     language: String(daten.language ?? sprache ?? 'en'),
     // Nur die Zusatzlisten tragen Toene - die Themes bleiben ohne das Feld.
     ...(daten.tones ? { tones: daten.tones } : {}),
+    // Nur Themes mit Wortfeldern, Endungen oder Warnliste tragen diese Felder.
+    ...(felder.length > 0
+      ? { fields: Object.fromEntries(felder.map(([name, p]) => [name, [...new Set(p.map(([w]) => w))]])) }
+      : {}),
+    ...(daten.suffixes ? { suffixes: daten.suffixes.map(String) } : {}),
+    ...(daten.overused ? { overused: daten.overused.map(String) } : {}),
   };
 }
 

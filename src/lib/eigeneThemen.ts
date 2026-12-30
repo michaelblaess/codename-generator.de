@@ -53,7 +53,21 @@ export function leseEigenesThema(
   }
   const roh = daten as Record<string, unknown>;
   if (roh.words !== undefined && !Array.isArray(roh.words)) return { ok: false, fehler: 'kaputt' };
-  const paare = textListe(roh.words).map(splitGender).filter(([wort]) => wort !== '');
+  // Wortfelder wie in wordlist.py: `words` ist die Vereinigung, jedes Wort einmal.
+  const felder: Array<[string, string[]]> = [];
+  const eigene = textListe(roh.words).map(splitGender);
+  let paare = eigene.filter(([wort]) => wort !== '');
+  if (roh.fields !== undefined && roh.fields !== null) {
+    if (typeof roh.fields !== 'object' || Array.isArray(roh.fields)) return { ok: false, fehler: 'kaputt' };
+    const genus = new Map(paare);
+    for (const [name, eintraege] of Object.entries(roh.fields as Record<string, unknown>)) {
+      if (!Array.isArray(eintraege)) return { ok: false, fehler: 'kaputt' };
+      const feld = textListe(eintraege).map(splitGender).filter(([wort]) => wort !== '');
+      for (const [wort, g] of feld) genus.set(wort, genus.get(wort) || g);
+      felder.push([name, [...new Set(feld.map(([wort]) => wort))]]);
+    }
+    paare = [...genus];
+  }
   if (paare.length === 0) return { ok: false, fehler: 'leer' };
   const genders = paare.map(([, g]) => g);
   return {
@@ -71,6 +85,9 @@ export function leseEigenesThema(
       defaultMutation: typeof roh.default_mutation === 'number' ? roh.default_mutation : null,
       language: String(roh.language ?? 'en'),
       custom: true,
+      ...(felder.length > 0 ? { fields: Object.fromEntries(felder) } : {}),
+      ...(Array.isArray(roh.suffixes) ? { suffixes: textListe(roh.suffixes) } : {}),
+      ...(Array.isArray(roh.overused) ? { overused: textListe(roh.overused) } : {}),
     },
   };
 }

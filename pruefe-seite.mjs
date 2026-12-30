@@ -1033,6 +1033,28 @@ pruefe(
 );
 await eigen.close();
 
+// App-Namen: das Wortfeld steht in der Adresse, filtert die Woerter und erscheint nur,
+// wo ein Thema Felder hat. Ein abgegriffenes eigenes Wort bekommt seinen Hinweis.
+const daten = JSON.parse(readFileSync(new URL('./src/data/themes.json', import.meta.url), 'utf8'));
+const zeitWoerter = daten.find((th) => th.slug === 'app-names').fields.time.map((w) => w.toUpperCase());
+const apps = await kontext.newPage();
+await apps.goto(`${URL_BASIS}en/?theme=app-names&field=time&seed=5&mut=0`, { waitUntil: 'networkidle' });
+const feldwahl = apps.locator('#filter-feld');
+pruefe((await feldwahl.inputValue()) === 'time', 'Wortfeld kommt aus der Adresse');
+const appNamen = await apps.locator('.rang .truncate').allInnerTexts();
+pruefe(
+  appNamen.length === 20 && appNamen.every((n) => zeitWoerter.some((w) => n.toUpperCase().includes(w))),
+  `20 App-Namen aus dem Wortfeld Zeit (${appNamen.slice(0, 3).join(', ')})`,
+);
+await feldwahl.selectOption('dev');
+const danach = await apps.locator('.rang .truncate').allInnerTexts();
+pruefe(danach.join() !== appNamen.join(), 'anderes Wortfeld, andere Namen');
+await apps.getByRole('button', { name: /^Animals/ }).click();
+pruefe((await feldwahl.count()) === 0, 'ohne Wortfelder keine Auswahl');
+await apps.goto(`${URL_BASIS}en/?word=Smart&partner=app-names&field=time`, { waitUntil: 'networkidle' });
+pruefe(await apps.getByText('worn out: smart').first().isVisible(), 'abgegriffenes Wort wird genannt');
+await apps.close();
+
 // Schmaler Schirm und reduzierte Bewegung: nichts fliegt.
 const eng = await kontext.newPage();
 await eng.setViewportSize({ width: 1200, height: 800 });

@@ -21,9 +21,9 @@ Browser - kein Backend, kein Tracking, nichts verlässt die Seite.
 
 ## Was die Seite kann
 
-- **23 kuratierte Themen**, 2583 Wörter: griechische/ägyptische/nordische Götter,
+- **25 kuratierte Themen**, 3021 Wörter: griechische/ägyptische/nordische Götter,
   Rennpferde, Berge, Wahrzeichen, historische Schiffe,
-  Tiere, Blumen, Edelsteine, Pilze, Flugsicherung, Spieletitel, Dev-Verben und mehr.
+  Tiere, Blumen, Edelsteine, Pilze, Flugsicherung, Spieletitel, App-Namen, Dev-Verben und mehr.
 - **Englisch und Deutsch.** Deutsch beugt den Modifikator nach dem Genus des Substantivs,
   deshalb steht dort `Stiller Falke`, `Stille Eule`, `Stilles Wiesel` und keine
   Wort-für-Wort-Übersetzung. Themen aus Eigennamen (Götter, Rennpferde, Berge)
@@ -46,6 +46,10 @@ Browser - kein Backend, kein Tracking, nichts verlässt die Seite.
   kommt die hintere Hälfte aus dem zweiten Thema. *Akronym* nimmt bis zu drei Buchstaben,
   jedes Wort beginnt mit seinem (`SM` -> `Stork Maker`). Adresse:
   `?method=acronym&letters=sm`.
+- **App-Namen** (Themen *App Names* und *App-Namen*): APP FÜR über der Liste wählt, worum es
+  geht (Zeit, Daten, Web, Medien, Bauen). Kurze Wörter bekommen eine Namensendung
+  (`Tockwell`, `Stempelmeier`). Abgegriffene Teile wie `smart` oder `-ify` stehen als Hinweis
+  neben dem Namen. Adresse: `?theme=app-names&field=time`. Marken prüft die Seite nicht.
 - **Ton und Filter** (Zeile über der Liste): TON beschränkt die Zusätze auf eine Stimmung
   (düster, hell, edel, schnell, ruhig, wild). ANFANG, MAX. SILBEN und STABREIM sieben die
   Namen, dafür wird ein größerer Vorrat gezogen, damit die Liste voll bleibt. NACH KLANG

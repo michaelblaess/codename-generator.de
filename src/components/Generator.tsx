@@ -16,6 +16,7 @@ import {
   type Tone,
   type VariantKeep,
   type WordList,
+  fieldNames,
   normalizeLetters,
   renderFavorite,
   suggest,
@@ -78,6 +79,7 @@ function readUrlState() {
     method: p.get('method') ?? '',
     letters: p.get('letters') ?? '',
     tone: p.get('tone') ?? '',
+    field: p.get('field') ?? '',
     initial: p.get('initial') ?? '',
     syllables: Number(p.get('syl') ?? 0),
     alliteration: p.get('allit') === '1',
@@ -169,6 +171,9 @@ export default function Generator({ sprache }: { sprache: UiSprache }) {
   const [tone, setTone] = useState<Tone | ''>(() =>
     (TONES as readonly string[]).includes(start?.tone ?? '') ? (start?.tone as Tone) : '',
   );
+  // Wortfeld der App-Themen. Es bleibt beim Themenwechsel gemerkt, wirkt aber nur,
+  // wo das Thema (oder sein Partner) dieses Feld kennt.
+  const [feld, setFeld] = useState<string>(() => start?.field ?? '');
   const [anfang, setAnfang] = useState<string>(() => normalizeLetters(start?.initial ?? ''));
   const [silben, setSilben] = useState<number>(() =>
     SILBEN.includes(start?.syllables ?? 0) ? (start?.syllables ?? 0) : 0,
@@ -206,6 +211,16 @@ export default function Generator({ sprache }: { sprache: UiSprache }) {
     [language, eigeneThemen],
   );
   const theme = themeBySlug(themeSlug);
+
+  // Waehlbare Wortfelder der Ansicht: vom Thema und seinem Mix, beim eigenen Wort
+  // vom Partner. Varianten haengen an ihrem Treffer und kennen keine Auswahl.
+  const felder: string[] =
+    ansicht === 'thema'
+      ? fieldNames(theme, mixAktiv && method !== 'acronym' ? themeBySlug(mix) : undefined)
+      : ansicht === 'wort' && partner
+        ? fieldNames(themeBySlug(partner))
+        : [];
+  const aktivesFeld = felder.includes(feld) ? feld : '';
 
   // Das Feld in der Kopfzeile uebernehmen. Der Platzhalter muss raus, sonst
   // stuenden Platzhalter und Portal-Inhalt nebeneinander.
@@ -259,6 +274,7 @@ export default function Generator({ sprache }: { sprache: UiSprache }) {
         recipes: [],
         theme: null,
         scores: [],
+        worn: [],
       };
     }
     const darstellung = { tone, filter, sortByScore: klang };
@@ -278,6 +294,7 @@ export default function Generator({ sprache }: { sprache: UiSprache }) {
         ...darstellung,
         word: wort,
         partner,
+        field: aktivesFeld,
         position,
         count,
         mutationChance,
@@ -286,12 +303,13 @@ export default function Generator({ sprache }: { sprache: UiSprache }) {
         seed,
       });
     }
-    if (!theme) return { suggestions: [], seed, recipes: [], theme: null, scores: [] };
+    if (!theme) return { suggestions: [], seed, recipes: [], theme: null, scores: [], worn: [] };
     return suggest({
       ...darstellung,
       themeSlug,
       mix,
       method,
+      field: aktivesFeld,
       letters,
       count,
       mutationChance,
@@ -308,6 +326,7 @@ export default function Generator({ sprache }: { sprache: UiSprache }) {
     position,
     mix,
     method,
+    aktivesFeld,
     letters,
     tone,
     filter,
@@ -375,6 +394,7 @@ export default function Generator({ sprache }: { sprache: UiSprache }) {
     wort,
     variante,
     method,
+    aktivesFeld,
     letters,
     tone,
     filter,
@@ -454,6 +474,7 @@ export default function Generator({ sprache }: { sprache: UiSprache }) {
     if (ansicht === 'thema' && mixAktiv && method !== 'acronym') p.set('mix', mix);
     if (ansicht === 'thema' && method !== 'words') p.set('method', method);
     if (ansicht === 'thema' && method === 'acronym' && letters) p.set('letters', letters);
+    if (aktivesFeld) p.set('field', aktivesFeld);
     if (tone) p.set('tone', tone);
     if (anfang) p.set('initial', anfang);
     if (silben) p.set('syl', String(silben));
@@ -473,6 +494,7 @@ export default function Generator({ sprache }: { sprache: UiSprache }) {
     mix,
     mixAktiv,
     method,
+    aktivesFeld,
     letters,
     tone,
     anfang,
@@ -913,21 +935,42 @@ export default function Generator({ sprache }: { sprache: UiSprache }) {
           )}
           {ansicht !== 'merkliste' && (
             <div className="eingabe mb-2 flex-wrap">
-              <label htmlFor="filter-ton" className="pixel text-[0.5rem] text-gold">
-                {t.ton}
-              </label>
-              <select
-                id="filter-ton"
-                value={tone}
-                onChange={(e) => setTone(e.target.value as Tone | '')}
-                title={t.titelTon}
-              >
-                {(['', ...TONES] as Array<Tone | ''>).map((ton) => (
-                  <option key={ton || 'alle'} value={ton}>
-                    {t.toene[ton]}
-                  </option>
-                ))}
-              </select>
+              {felder.length > 0 && (
+                <span className="flex items-center gap-2">
+                  <label htmlFor="filter-feld" className="pixel text-[0.5rem] text-gold">
+                    {t.feld}
+                  </label>
+                  <select
+                    id="filter-feld"
+                    value={aktivesFeld}
+                    onChange={(e) => setFeld(e.target.value)}
+                    title={t.titelFeld}
+                  >
+                    {['', ...felder].map((name) => (
+                      <option key={name || 'alle'} value={name}>
+                        {t.felder[name] ?? name}
+                      </option>
+                    ))}
+                  </select>
+                </span>
+              )}
+              <span className="flex items-center gap-2">
+                <label htmlFor="filter-ton" className="pixel text-[0.5rem] text-gold">
+                  {t.ton}
+                </label>
+                <select
+                  id="filter-ton"
+                  value={tone}
+                  onChange={(e) => setTone(e.target.value as Tone | '')}
+                  title={t.titelTon}
+                >
+                  {(['', ...TONES] as Array<Tone | ''>).map((ton) => (
+                    <option key={ton || 'alle'} value={ton}>
+                      {t.toene[ton]}
+                    </option>
+                  ))}
+                </select>
+              </span>
               <span className="flex items-center gap-2">
                 <label htmlFor="filter-anfang" className="pixel text-[0.5rem] text-gold">
                   {t.anfang}
@@ -993,9 +1036,13 @@ export default function Generator({ sprache }: { sprache: UiSprache }) {
                     {ansicht !== 'merkliste' && gemerkt.has(s.slug) ? '★ ' : ''}
                     {s.name.toUpperCase()}
                   </span>
-                  <span className="rang-marke pixel hidden text-[0.44rem] sm:inline">
-                    {klang && stapel.scores[index] !== undefined ? `${stapel.scores[index]} ` : ''}
-                    {s.mutated ? 'MUT' : ''}
+                  <span className="rang-marke pixel text-[0.44rem]">
+                    <span className="hidden sm:inline">
+                      {klang && stapel.scores[index] !== undefined ? `${stapel.scores[index]} ` : ''}
+                      {s.mutated ? 'MUT ' : ''}
+                    </span>
+                    {/* Der Hinweis steht auch auf dem Handy, sonst faellt er dort weg. */}
+                    {stapel.worn[index]?.length ? t.abgegriffen(stapel.worn[index].join(', ')) : ''}
                   </span>
                 </button>
               </li>

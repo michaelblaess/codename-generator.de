@@ -10,7 +10,7 @@ import { blendPairs, coinModel, coinWords } from './coinage';
 import { GERMAN, inflectAttribute } from './grammar';
 import { mutate } from './phonetic';
 import { Rng, randomSeed, seedFromString } from './rng';
-import { NO_FILTER, type NameFilter, filterActive, matches, soundScore } from './scoring';
+import { NO_FILTER, type NameFilter, filterActive, matches, soundScore, wornParts } from './scoring';
 
 export const RANDOM_THEME_SLUG = 'random';
 export const DEFAULT_LANGUAGE = 'en';
@@ -28,7 +28,9 @@ export type Pattern =
   | 'adj-verb-theme'
   // Anker: eigenes Wort zusammen mit einem Themenwort, nie gebeugt.
   | 'anchor-theme'
-  | 'theme-anchor';
+  | 'theme-anchor'
+  // Themenwort und Namensendung in einem Wort ("Tockwell").
+  | 'theme-suffix';
 
 /** Was beim Variieren stehen bleibt: das Themenwort oder die Zusaetze. */
 export type VariantKeep = 'word' | 'modifier';
@@ -64,6 +66,12 @@ export interface WordList {
   language: string;
   // Nur bei Zusatzlisten: Ton -> Woerter dieses Tons.
   tones?: Record<string, string[]>;
+  // Wortfeld -> seine Woerter, `words` ist die Vereinigung.
+  fields?: Record<string, string[]>;
+  // Namensendungen, die ohne Leerzeichen anschliessen.
+  suffixes?: string[];
+  // Abgegriffene Namensteile, vor denen das Thema warnt.
+  overused?: string[];
   // Eigenes Thema aus einer Datei des Benutzers, nicht aus dem Paket.
   custom?: boolean;
 }
@@ -86,6 +94,8 @@ export interface Recipe {
   mutationSeed: number;
   // Eigenes Wort bei anchor-theme / theme-anchor, sonst leer.
   anchor?: string;
+  // Namensendung bei theme-suffix - leer, wenn das Thema keine Endungen hat.
+  suffix?: string;
 }
 
 // Anzahl der Komponenten (Modifier + Theme-Wort) pro Pattern.
@@ -99,7 +109,52 @@ export const PATTERN_WORD_COUNT: Record<Pattern, number> = {
   'adj-verb-theme': 3,
   'anchor-theme': 2,
   'theme-anchor': 2,
+  'theme-suffix': 1,
 };
+
+// Laengere Woerter bekommen keine Endung - "Lighthousewell" spricht niemand.
+const SUFFIX_MAX_WORD = 7;
+
+/**
+ * Ob sich eine Endung sauber anhaengen laesst: kurzes Wort, kein doppelter
+ * Buchstabe an der Naht, und das Wort traegt die Endung nicht schon ("Tagwerk").
+ */
+export function takesSuffix(word: string, suffix: string): boolean {
+  const chars = [...word];
+  return (
+    suffix.length > 0 &&
+    /^\p{L}+$/u.test(word) &&
+    chars.length <= SUFFIX_MAX_WORD &&
+    chars[chars.length - 1].toLowerCase() !== [...suffix][0].toLowerCase() &&
+    !word.toLowerCase().endsWith(suffix.toLowerCase())
+  );
+}
+
+/** Das Pattern eines Rezepts. Passt die Endung nicht zum Wort, gilt ein anderes des Themas. */
+function resolvePattern(declared: Pattern[], index: number, themeWord: string, suffix: string): Pattern {
+  const pattern = declared[index % declared.length];
+  if (pattern !== 'theme-suffix' || takesSuffix(themeWord, suffix)) return pattern;
+  const others = declared.filter((p) => p !== 'theme-suffix');
+  return others.length > 0 ? others[index % others.length] : 'theme';
+}
+
+/** Kennungen der Wortfelder aller uebergebenen Themen, jede einmal. */
+export function fieldNames(...list: Array<WordList | undefined>): string[] {
+  return [...new Set(list.flatMap((theme) => Object.keys(theme?.fields ?? {})))];
+}
+
+/** Das Thema mit den Woertern eines Wortfelds. Kennt es das Feld nicht, bleibt es ganz. */
+export function onlyField(theme: WordList, name: string): WordList {
+  const words = Object.hasOwn(theme.fields ?? {}, name) ? (theme.fields?.[name] ?? []) : [];
+  if (words.length === 0) return theme;
+  const genders = words.map((w) => genderOf(theme, w));
+  return { ...theme, words, genders: genders.some(Boolean) ? genders : [] };
+}
+
+/** Warnlisten zweier Themen zusammen, jeder Eintrag einmal. */
+function mergedOverused(first: WordList, second?: WordList): string[] {
+  return [...new Set([...(first.overused ?? []), ...(second?.overused ?? [])])];
+}
 
 // Modifier vor dem Themenwort - beim eigenen Wort heisst das: das Wort steht hinten.
 const PREFIX_PATTERNS: Pattern[] = ['adj-theme', 'verb-theme'];
@@ -319,7 +374,9 @@ function selectPattern(
   // Theme-eigene Patterns haben Vorrang - die Wortzahl ist dann festgelegt.
   if (theme.patterns.length > 0) {
     const declared = theme.patterns.filter((p): p is Pattern => p in PATTERN_WORD_COUNT);
-    if (declared.length > 0) return declared[recipe.patternIndex % declared.length];
+    if (declared.length > 0) {
+      return resolvePattern(declared, recipe.patternIndex, recipe.themeWord, recipe.suffix ?? '');
+    }
   }
   const lang = effectiveLanguage(theme, language);
   // Das eigene Wort zaehlt immer als eines - sonst fuellt "Sitemap Tool" das
@@ -372,6 +429,9 @@ function generateRecipes(
       patternIndex: rng.range(patternChoices),
       mutationRoll: rng.random(),
       mutationSeed: rng.range(0x7fffffff),
+      // Zuletzt gezogen und nur mit Endungen: die Zugfolge aller anderen
+      // Themen bleibt dieselbe (Permalinks).
+      ...(theme.suffixes?.length ? { suffix: rng.choice(theme.suffixes) } : {}),
     });
   }
   return recipes;
@@ -449,6 +509,10 @@ export function render(
       name = `${rendered} ${recipe.anchor ?? ''}`;
       sources = [recipe.themeWord, recipe.anchor ?? ''];
       break;
+    case 'theme-suffix':
+      name = `${rendered}${recipe.suffix ?? ''}`;
+      sources = [recipe.themeWord, recipe.suffix ?? ''];
+      break;
     default:
       name = rendered;
       sources = [recipe.themeWord];
@@ -470,6 +534,8 @@ export interface SuggestOptions extends Darstellung {
   // hintere Haelfte daher.
   mix?: string;
   method?: Method;
+  // Wortfeld, auf das Thema und Mix-Partner eingeschraenkt werden. Leer = alle Woerter.
+  field?: string;
   letters?: string;
   tone?: string;
   count?: number;
@@ -489,6 +555,8 @@ export interface Stapel {
   theme: WordList | null;
   // Klangwert je angezeigtem Namen.
   scores: number[];
+  // Abgegriffene Teile je angezeigtem Namen laut Warnliste des Themas.
+  worn: string[][];
 }
 
 /** Vorrat fuer einen Stapel - mit Filter groesser, damit die Liste voll wird. */
@@ -530,6 +598,7 @@ function present(
     suggestions: items.map((i) => i.suggestion),
     recipes: items.map((i) => i.recipe),
     scores: items.map((i) => i.score),
+    worn: items.map((i) => wornParts(i.suggestion.name, theme.overused ?? [])),
     theme,
     seed,
   };
@@ -580,6 +649,7 @@ export function suggest(options: SuggestOptions): Stapel {
     method = 'words',
     letters = '',
     tone = '',
+    field = '',
   } = options;
 
   const base = themeBySlug(themeSlug);
@@ -587,8 +657,8 @@ export function suggest(options: SuggestOptions): Stapel {
   const partner = mix && mix !== themeSlug && method !== 'acronym' ? themeBySlug(mix) : undefined;
   const filter = options.filter ?? NO_FILTER;
   const stack = buildStack(
-    base,
-    partner,
+    onlyField(base, field),
+    partner && onlyField(partner, field),
     method,
     letters,
     tone,
@@ -622,6 +692,7 @@ export function coinedTheme(
     mutate: false,
     defaultMutation: null,
     language: effectiveLanguage(theme, language),
+    overused: mergedOverused(theme, partner),
   };
 }
 
@@ -648,6 +719,7 @@ export function blendedTheme(
     mutate: false,
     defaultMutation: null,
     language: effectiveLanguage(second, language),
+    overused: mergedOverused(first, second),
   };
 }
 
@@ -722,6 +794,7 @@ export function acronymTheme(theme: WordList, rawLetters: string, language: stri
     mutate: false,
     defaultMutation: null,
     language: lang,
+    overused: theme.overused,
   };
 }
 
@@ -767,6 +840,8 @@ export function composeName(pattern: Pattern, themeWord: string, modifiers: stri
   switch (pattern) {
     case 'theme':
       return themeWord;
+    case 'theme-suffix':
+      return `${themeWord}${modifiers[0] ?? ''}`;
     case 'theme-verb':
     case 'theme-agent':
     case 'theme-anchor':
@@ -838,7 +913,14 @@ export function seededTheme(word: string, language: string, position: AnchorPosi
  * Die Position gehoert in den Schluessel, das Pattern nicht: manche Woerter
  * stehen in zwei Pools ("forge" ist Verb und Agent).
  */
-function visibleModifier(pattern: Pattern, adjective: string, verb: string, agent: string): string {
+function visibleModifier(
+  pattern: Pattern,
+  adjective: string,
+  verb: string,
+  agent: string,
+  ending = '',
+): string {
+  if (pattern === 'theme-suffix') return `joined|${ending.toLowerCase()}`;
   if (pattern === 'adj-theme') return `prefix|${adjective.toLowerCase()}`;
   if (pattern === 'verb-theme') return `prefix|${verb.toLowerCase()}`;
   // theme-verb und theme-agent haengen an, ohne Agent-Pool das Verb.
@@ -891,13 +973,14 @@ function modifierRecipes(
   agents: string[],
   rng: Rng,
   exclude?: Recipe,
+  suffixes: string[] = [],
 ): Recipe[] {
   const recipes: Recipe[] = [];
   const seenTwo = new Set<string>();
   const seenThree = new Set<string>();
   if (exclude) {
-    const excluded = patterns[exclude.patternIndex % patterns.length];
-    seenTwo.add(visibleModifier(excluded, exclude.adjective, exclude.verb, exclude.agent));
+    const excluded = resolvePattern(patterns, exclude.patternIndex, word, exclude.suffix ?? '');
+    seenTwo.add(visibleModifier(excluded, exclude.adjective, exclude.verb, exclude.agent, exclude.suffix));
     seenThree.add(`${exclude.adjective}|${exclude.verb}`.toLowerCase());
   }
   const maxAttempts = count * 40;
@@ -906,7 +989,9 @@ function modifierRecipes(
     const verb = verbs.length > 0 ? rng.choice(verbs) : '';
     const agent = agents.length > 0 ? rng.choice(agents) : '';
     const patternIndex = rng.range(patterns.length);
-    const keyTwo = visibleModifier(patterns[patternIndex], adjective, verb, agent);
+    const suffix = suffixes.length > 0 ? rng.choice(suffixes) : '';
+    const pattern = resolvePattern(patterns, patternIndex, word, suffix);
+    const keyTwo = visibleModifier(pattern, adjective, verb, agent, suffix);
     const keyThree = `${adjective}|${verb}`.toLowerCase();
     if (seenTwo.has(keyTwo) || seenThree.has(keyThree)) continue;
     seenTwo.add(keyTwo);
@@ -919,6 +1004,7 @@ function modifierRecipes(
       patternIndex,
       mutationRoll: rng.random(),
       mutationSeed: rng.range(0x7fffffff),
+      ...(suffix ? { suffix } : {}),
     });
   }
   return recipes;
@@ -942,6 +1028,7 @@ export function anchoredTheme(
     verbs: [],
     patterns: anchorThemePatterns(position),
     language: effectiveLanguage(partner, language),
+    suffixes: undefined,
   };
 }
 
@@ -998,7 +1085,7 @@ export function generateVariantRecipes(
   const lang = effectiveLanguage(theme, language);
   const declared = theme.patterns.filter((p): p is Pattern => p in PATTERN_WORD_COUNT);
   // Ein Thema aus einzelnen Woertern (Power words) hat nichts zu variieren.
-  if (declared.length > 0 && declared.every((p) => PATTERN_WORD_COUNT[p] <= 1)) return [];
+  if (declared.length > 0 && declared.every((p) => p === 'theme')) return [];
   return modifierRecipes(
     base.themeWord,
     count,
@@ -1008,6 +1095,7 @@ export function generateVariantRecipes(
     modifierPool(lang, 'agents', tone),
     rng,
     base,
+    theme.suffixes,
   );
 }
 
@@ -1031,6 +1119,7 @@ function variantThemeWords(base: Recipe, theme: WordList, count: number, rng: Rn
       mutationRoll: rng.random(),
       mutationSeed: rng.range(0x7fffffff),
       anchor: base.anchor,
+      suffix: base.suffix,
     });
   }
   return recipes;
@@ -1081,6 +1170,9 @@ export function crossedTheme(first: WordList, second: WordList, language: string
     verbs: [],
     patterns: anchorThemePatterns('any'),
     language: effectiveLanguage(second, language),
+    // `...second` braechte dessen Endungen mit - ein Mix hat keine.
+    suffixes: undefined,
+    overused: mergedOverused(first, second),
   };
 }
 
@@ -1122,6 +1214,8 @@ export interface SeededOptions extends Darstellung {
   tone?: string;
   // Partner-Thema (Slug). Ohne Partner kommen Adjektive und Verben dazu.
   partner?: string;
+  // Wortfeld, auf das der Partner eingeschraenkt wird. Leer = alle Woerter.
+  field?: string;
   position?: AnchorPosition;
   count?: number;
   mutationChance?: number;
@@ -1142,12 +1236,14 @@ export function suggestSeeded(options: SeededOptions): Stapel {
     partner,
     position = 'any',
     tone = '',
+    field = '',
   } = options;
   const trimmed = word.trim();
-  if (!trimmed) return { suggestions: [], seed, recipes: [], theme: null, scores: [] };
+  if (!trimmed) return { suggestions: [], seed, recipes: [], theme: null, scores: [], worn: [] };
   const filter = options.filter ?? NO_FILTER;
   const pool = poolCount(count, filter);
-  const partnerTheme = partner ? themeBySlug(partner) : undefined;
+  const found = partner ? themeBySlug(partner) : undefined;
+  const partnerTheme = found && onlyField(found, field);
   const theme = partnerTheme
     ? anchoredTheme(trimmed, partnerTheme, language, position)
     : seededTheme(trimmed, language, position);

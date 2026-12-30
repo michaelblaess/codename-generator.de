@@ -102,6 +102,11 @@ export interface UiTexte {
   ton: string;
   toene: Record<Tone | '', string>;
   titelTon: string;
+  feld: string;
+  // Eigene Themen duerfen eigene Felder haben, die stehen mit ihrer Kennung da.
+  felder: Record<string, string>;
+  titelFeld: string;
+  abgegriffen: (teile: string) => string;
   filter: string;
   anfang: string;
   platzhalterAnfang: string;
@@ -240,6 +245,17 @@ const de: UiTexte = {
     fierce: 'wild',
   },
   titelTon: 'Nur Zusätze dieser Stimmung',
+  feld: 'APP FÜR',
+  felder: {
+    '': 'alles',
+    time: 'Zeit & Planung',
+    data: 'Daten & Ablage',
+    web: 'Web & Netz',
+    media: 'Medien & Kunst',
+    dev: 'Bauen & Werkzeug',
+  },
+  titelFeld: 'Worum es in der App geht - nur Wörter aus diesem Feld',
+  abgegriffen: (teile) => `abgegriffen: ${teile}`,
   filter: 'FILTER',
   anfang: 'ANFANG',
   platzhalterAnfang: 'z.B. S',
@@ -390,6 +406,17 @@ const en: UiTexte = {
     fierce: 'fierce',
   },
   titelTon: 'Only modifiers of this mood',
+  feld: 'APP FOR',
+  felder: {
+    '': 'anything',
+    time: 'time & planning',
+    data: 'data & storage',
+    web: 'web & network',
+    media: 'media & art',
+    dev: 'building & tools',
+  },
+  titelFeld: 'What the app is about - only words from this field',
+  abgegriffen: (parts) => `worn out: ${parts}`,
   filter: 'FILTER',
   anfang: 'STARTS',
   platzhalterAnfang: 'e.g. S',

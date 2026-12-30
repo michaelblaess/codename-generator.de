@@ -27,7 +27,7 @@ import {
 import { inflectAttribute } from '../src/lib/grammar';
 import { mutate } from '../src/lib/phonetic';
 import type { RandomSource } from '../src/lib/rng';
-import { matches, nameSyllables, soundScore } from '../src/lib/scoring';
+import { matches, nameSyllables, soundScore, wornParts } from '../src/lib/scoring';
 
 interface RenderCase {
   _note: string;
@@ -39,6 +39,7 @@ interface RenderCase {
     agent: string;
     pattern_index: number;
     anchor?: string;
+    suffix?: string;
   };
   word_count: number;
   language: string;
@@ -71,6 +72,7 @@ interface Vectors {
     expected: boolean;
   }>;
   letters: Array<{ input: string; expected: string }>;
+  worn: Array<{ name: string; overused: string[]; expected: string[] }>;
   tone_pool: Array<{ language: string; role: string; tone: string; expected: string[] }>;
   acronym_patterns: Array<{ theme: string; letters: string; language: string; tone: string; expected: string[] }>;
 }
@@ -123,6 +125,12 @@ function theme(raw: RenderCase['theme']): WordList {
   };
 }
 
+describe('Vektoren: worn', () => {
+  it.each(vectors.worn)('$name', ({ name, overused, expected }) => {
+    expect(wornParts(name, overused)).toEqual(expected);
+  });
+});
+
 describe('Vektoren: slugify', () => {
   it.each(vectors.slugify)('$input', ({ input, expected }) => {
     expect(slugify(input)).toBe(expected);
@@ -159,6 +167,7 @@ describe('Vektoren: render', () => {
       mutationRoll: 1,
       mutationSeed: 0,
       anchor: vector.recipe.anchor ?? '',
+      suffix: vector.recipe.suffix ?? '',
     };
     const suggestion = render(recipe, theme(vector.theme), vector.word_count, 0, vector.language);
     expect({
