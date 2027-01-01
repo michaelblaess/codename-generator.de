@@ -44,7 +44,7 @@ const andere: UiSprache = sprache === 'de' ? 'en' : 'de';
   </nav>
 
   <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-    <span>© 2026 Michael Blaess</span>
+    <span>© {new Date().getFullYear()} Michael Blaess</span>
     <!-- Der Umschalter springt auf dieselbe Seite in der anderen Sprache. -->
     <a href={pfad(seite, andere)} class="fussweg" hreflang={andere} lang={andere}>
       {UI[sprache].andereSpracheName}

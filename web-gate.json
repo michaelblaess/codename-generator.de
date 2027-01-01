@@ -5,7 +5,7 @@
     "de": ["impressum", "datenschutz"],
     "en": ["en/legal", "en/privacy"]
   },
-  "copyright": "© 2026 Michael Blaess",
+  "copyright": "© {jahr} Michael Blaess",
   "zaehlung": false,
   "ausnahmen": {
     "themeToggle": "Die Seite hat bewusst nur die eine Goldrunner-Optik (schwarzer Grund, Atari ST 1987), einen hellen Modus gibt es nicht. Stand 25.09.2026.",

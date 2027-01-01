@@ -339,7 +339,8 @@ async function main() {
   }
 
   if (konfig.copyright) {
-    const kern = konfig.copyright.slice(0, 24);
+    // {jahr} steht fuer das laufende Jahr, sonst faellt das Gate jeden 1. Januar
+    const kern = konfig.copyright.replace('{jahr}', String(new Date().getFullYear())).slice(0, 24);
     const ohne = seiten.filter((s) => !entschaerft(s.html).includes(kern));
     pruefe('Copyright-Zeile', ohne.length === 0, ohne.map((s) => s.route).join(', '));
   }
